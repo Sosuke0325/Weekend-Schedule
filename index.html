@@ -109,7 +109,9 @@
     .pref-chip,
     .pref-day-label,
     .room-chip,
-    .pwa-banner-btn {
+    .pwa-banner-btn,
+    .accordion-header,
+    .other-member-name {
       font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "SF Pro Display", "HiraginoSans-W6", "Hiragino Sans W6", sans-serif;
       font-weight: 600;
     }
@@ -829,6 +831,82 @@
       padding: 4px 0;
     }
 
+    /* 他のメンバーの入力履歴（折りたたみアコーディオン・閲覧専用） */
+    .accordion-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      cursor: pointer;
+      user-select: none;
+      font-size: 0.96rem;
+      color: var(--text);
+      padding: 2px 0;
+    }
+    .accordion-arrow {
+      font-size: 0.8rem;
+      color: var(--text-sub);
+      transition: transform 0.2s;
+    }
+    .accordion-arrow.open {
+      transform: rotate(180deg);
+    }
+    .accordion-body {
+      display: none;
+      margin-top: 12px;
+      padding-top: 12px;
+      border-top: 1px solid var(--border);
+    }
+    .accordion-body.open {
+      display: block;
+    }
+
+    .other-member-card {
+      background: var(--bg);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 12px;
+      margin-bottom: 10px;
+    }
+    .other-member-card:last-child {
+      margin-bottom: 0;
+    }
+    .other-member-head {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 6px;
+      gap: 8px;
+    }
+    .other-member-name {
+      font-size: 0.92rem;
+      color: var(--primary);
+    }
+    .other-member-meta {
+      font-size: 0.72rem;
+      color: var(--text-sub);
+    }
+    .other-member-items {
+      list-style: none;
+      display: flex;
+      flex-direction: column;
+      gap: 5px;
+      font-size: 0.82rem;
+      color: var(--text);
+    }
+    .other-member-item {
+      display: flex;
+      align-items: flex-start;
+      gap: 6px;
+      line-height: 1.35;
+    }
+    .other-member-pref {
+      font-size: 0.74rem;
+      color: var(--star-color);
+      margin-top: 6px;
+      padding-top: 6px;
+      border-top: 1px dashed var(--border);
+    }
+
     /* ポップアップ（モーダル）共通 */
     .modal-overlay {
       position: fixed;
@@ -1155,13 +1233,27 @@
         <button type="button" class="btn btn-primary" style="width: 100%;" onclick="openScheduleModal()">＋ 時間帯を追加する</button>
       </div>
 
-      <!-- 履歴（過去1ヶ月分〜直近・タップで編集/1日だけ削除） -->
+      <!-- 自分の履歴（過去1ヶ月分〜直近・タップで編集/1日だけ削除） -->
       <div class="section-card">
         <div class="card-title">
-          <span>履歴</span>
-          <span style="font-size: 0.78rem; font-weight: normal; color: var(--text-sub);">過去1ヶ月分・タップで編集/削除</span>
+          <span>あなたの履歴</span>
+          <span style="font-size: 0.78rem; font-weight: normal; color: var(--text-sub);">タップで編集/削除</span>
         </div>
         <ul class="history-list" id="historyListContainer"></ul>
+      </div>
+
+      <!-- 他のメンバーの入力履歴（折りたたみ・閲覧専用） -->
+      <div class="section-card">
+        <div class="accordion-header" onclick="toggleOtherMembersHistory()">
+          <span id="otherMembersHeaderLabel">他のメンバーの予定を見る（0人）</span>
+          <span class="accordion-arrow" id="otherMembersArrow">▼</span>
+        </div>
+        <div class="accordion-body" id="otherMembersBody">
+          <p class="card-desc" style="margin-bottom: 10px;">
+            閲覧専用です。メンバーごとに登録されている予定と希望時間帯を確認できます。
+          </p>
+          <div id="otherMembersListContainer"></div>
+        </div>
       </div>
 
     </div>
@@ -1432,10 +1524,9 @@
       const isStandalone = window.matchMedia('(display-mode: standalone)').matches || (window.navigator.standalone === true);
       if (isStandalone) return true;
 
-      // スマホ・タブレット判定（iPadOS 13+ のデスクトップUAも含む）
       const ua = navigator.userAgent || '';
       const isMobile = /iPhone|iPad|iPod|Android/i.test(ua) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
-      return !isMobile; // PCブラウザならtrue、スマホブラウザならfalse
+      return !isMobile;
     }
 
     function openPwaGuideModal() {
@@ -1493,7 +1584,6 @@
         map[key] = name;
       };
 
-      // 固定祝日・ハッピーマンデー・春分/秋分
       add(1, 1, '元日');
       add(1, nthMondayDate(year, 1, 2), '成人の日');
       add(2, 11, '建国記念の日');
@@ -1511,7 +1601,6 @@
       add(11, 3, '文化の日');
       add(11, 23, '勤労感謝の日');
 
-      // 国民の休日（前日と翌日が祝日に挟まれた平日）
       const cur = new Date(year, 0, 1);
       while (cur.getFullYear() === year) {
         const k = toDateStr(cur);
@@ -1525,7 +1614,6 @@
         cur.setDate(cur.getDate() + 1);
       }
 
-      // 振替休日（祝日が日曜日にあたるとき、その後の最初の非祝日）
       const keys = Object.keys(map).sort();
       keys.forEach(k => {
         const d = new Date(k + 'T00:00:00');
@@ -1658,6 +1746,7 @@
     let hourHeight = 46;
     let weekOffset = 0;
     let showAlmostOne = false;
+    let isOtherMembersOpen = false;
     let selectedType = 'ng';
     let selectedRepeat = 'none';
 
@@ -1760,7 +1849,6 @@
       return new Date(dateStr + 'T00:00:00').getDay();
     }
 
-    /* 基準となる週の月曜日を取得 */
     function getBaseMonday() {
       const today = new Date();
       today.setHours(0, 0, 0, 0);
@@ -1771,7 +1859,6 @@
       return mon;
     }
 
-    /* カレンダーに表示する2週間分の「土日＋祝日」一覧を取得 */
     function getVisibleWeekendDays() {
       const baseMon = getBaseMonday();
       baseMon.setDate(baseMon.getDate() + weekOffset * 7);
@@ -1792,7 +1879,6 @@
       return list;
     }
 
-    /* 予定追加モーダルの選択肢（過去4週間〜先8週間の土日＋祝日） */
     function getSelectableWeekendDays() {
       const baseMon = getBaseMonday();
       baseMon.setDate(baseMon.getDate() - 28);
@@ -1846,7 +1932,6 @@
       return Number(localStorage.getItem('scheduleTravelMin') || '0');
     }
 
-    /* 過去1ヶ月以上前の単発予定を自動破棄（ガベージコレクション）して取得 */
     function purgeExpiredRules(rulesList) {
       const today = new Date();
       today.setHours(0, 0, 0, 0);
@@ -1881,12 +1966,11 @@
       syncMyDataToCloud();
     }
 
-    /* 自分のデータを Firestore へ同期（送信前にも必ず過去データを破棄＆名前必須チェック） */
     function syncMyDataToCloud() {
       if (!isInputAllowedEnvironment()) return;
 
       const myName = (document.getElementById('userNameInput').value || localStorage.getItem('scheduleUserName') || '').trim();
-      if (!myName) return; // 「名無し」データは送信しない
+      if (!myName) return;
 
       const cleanedRules = purgeExpiredRules(getMyRules());
       const myTravel = getMyTravelMin();
@@ -1942,6 +2026,7 @@
 
           if (dot) dot.classList.remove('connecting');
           renderCalendar();
+          renderOtherMembersHistory();
         }, err => {
           console.error('Firestore listen error:', err);
           document.getElementById('memberCountText').textContent = '通信エラー（再読み込みしてください）';
@@ -2007,6 +2092,99 @@
         cur.setDate(cur.getDate() + 1);
       }
       return items.sort((a, b) => a.dateStr.localeCompare(b.dateStr) || a.start - b.start);
+    }
+
+    /* 他のメンバーの入力履歴アコーディオン開閉 */
+    function toggleOtherMembersHistory() {
+      isOtherMembersOpen = !isOtherMembersOpen;
+      document.getElementById('otherMembersBody').classList.toggle('open', isOtherMembersOpen);
+      document.getElementById('otherMembersArrow').classList.toggle('open', isOtherMembersOpen);
+      if (isOtherMembersOpen) {
+        renderOtherMembersHistory();
+      }
+    }
+
+    function formatPrefSummary(prefs) {
+      if (!prefs) return '';
+      const slotLabels = { morning: '午前', afternoon: '午後', night: '夜' };
+      const parts = [];
+      if (Array.isArray(prefs.sat) && prefs.sat.length > 0) {
+        parts.push(`土：${prefs.sat.map(s => slotLabels[s] || s).join('・')}`);
+      }
+      if (Array.isArray(prefs.sun) && prefs.sun.length > 0) {
+        parts.push(`日祝：${prefs.sun.map(s => slotLabels[s] || s).join('・')}`);
+      }
+      return parts.join(' ／ ');
+    }
+
+    /* 他のメンバーごとの全登録予定を描画（閲覧専用） */
+    function renderOtherMembersHistory() {
+      const labelEl = document.getElementById('otherMembersHeaderLabel');
+      const containerEl = document.getElementById('otherMembersListContainer');
+      if (!labelEl || !containerEl) return;
+
+      const others = Object.keys(roomMembersData)
+        .filter(uid => uid !== MY_USER_ID)
+        .map(uid => roomMembersData[uid])
+        .filter(m => m && m.name && m.name !== '名無し');
+
+      labelEl.textContent = `他のメンバーの予定を見る（${others.length}人）`;
+
+      if (others.length === 0) {
+        containerEl.innerHTML = `<div class="item-empty">まだ他のメンバーは登録されていません</div>`;
+        return;
+      }
+
+      const dowNames = ['日', '月', '火', '水', '木', '金', '土'];
+
+      containerEl.innerHTML = others.map(member => {
+        const travelStr = member.travelMin > 0 ? `移動片道 ${formatDurationLabel(member.travelMin)}` : '移動なし';
+        const rules = (member.rules || []).slice().sort((a, b) => {
+          if (a.repeat !== b.repeat) return a.repeat === 'weekly' ? -1 : 1;
+          return (a.dateStr || '').localeCompare(b.dateStr || '') || (a.start - b.start);
+        });
+
+        let itemsHtml = '';
+        if (rules.length === 0) {
+          itemsHtml = `<div style="font-size: 0.8rem; color: var(--text-sub);">登録されている ×・△ の予定はありません（終日OK）</div>`;
+        } else {
+          itemsHtml = `<ul class="other-member-items">` + rules.map(r => {
+            const isMaybe = r.type === 'maybe';
+            const badgeText = isMaybe ? '△' : '×';
+            const badgeClass = isMaybe ? 'maybe' : 'ng';
+            const memoStr = r.memo ? ` <span style="color: var(--text-sub);">(${r.memo})</span>` : '';
+
+            let dateDesc = '';
+            if (r.repeat === 'weekly') {
+              const dow = getDayOfWeek(r.dateStr);
+              dateDesc = `↻ 毎週${dowNames[dow]}曜`;
+            } else {
+              dateDesc = formatDayLabel(r.dateStr, true);
+            }
+
+            return `
+              <li class="other-member-item">
+                <span class="type-badge ${badgeClass}" style="min-width: 22px; height: 20px; font-size: 0.72rem; border-radius: 4px;">${badgeText}</span>
+                <span><b>${dateDesc}</b>　${minToTime(r.start)}〜${minToTime(r.end)}${memoStr}</span>
+              </li>
+            `;
+          }).join('') + `</ul>`;
+        }
+
+        const prefText = formatPrefSummary(member.prefs);
+        const prefHtml = prefText ? `<div class="other-member-pref">★ 優先希望：${prefText}</div>` : '';
+
+        return `
+          <div class="other-member-card">
+            <div class="other-member-head">
+              <span class="other-member-name">${member.name}</span>
+              <span class="other-member-meta">${travelStr}</span>
+            </div>
+            ${itemsHtml}
+            ${prefHtml}
+          </div>
+        `;
+      }).join('');
     }
 
     function getAllResponsesForDate(dateStr) {
@@ -2113,6 +2291,7 @@
 
       renderCalendar();
       renderHistoryList();
+      renderOtherMembersHistory();
       subscribeToRoom(currentRoomId);
     });
 
@@ -2143,6 +2322,7 @@
       } else if (tabId === 'pageInput') {
         document.getElementById('tabInput').classList.add('active');
         renderHistoryList();
+        renderOtherMembersHistory();
       } else {
         document.getElementById('tabSettings').classList.add('active');
       }
@@ -2218,6 +2398,7 @@
       renderHistoryList();
 
       roomMembersData = {};
+      renderOtherMembersHistory();
       subscribeToRoom(currentRoomId);
       syncMyDataToCloud();
       renderCalendar();
@@ -2516,7 +2697,6 @@
     function evaluateGroupPreference(dateStr, startMin, endMin) {
       const dow = getDayOfWeek(dateStr);
       const isHol = Boolean(getHolidayName(dateStr));
-      // 土曜日は 'sat'、日曜日または祝日は 'sun' として評価
       const dayKey = (dow === 6 && !isHol) ? 'sat' : 'sun';
 
       const responses = getAllResponsesForDate(dateStr);
